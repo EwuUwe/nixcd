@@ -1,0 +1,6 @@
+# Build and deploy every branch pushed to the repository.
+# `nixbot` reads `build_branches` and `effects_branches` from the default
+# branch's `nixbot.toml`; pull requests never trigger deployments (`nixcd`
+# rejects non-push OIDC tokens with 403).
+build_branches = ["*"]
+effects_branches = ["*"]
