@@ -87,6 +87,8 @@ pub struct ProjectConfig {
     pub default_branch: String,
     #[serde(default = "default_true")]
     pub default_branch_alias: bool,
+    #[serde(default)]
+    pub secrets: BTreeMap<String, PathBuf>,
 }
 
 fn default_listen_address() -> SocketAddr {

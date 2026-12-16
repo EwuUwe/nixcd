@@ -239,6 +239,7 @@ mod tests {
             repository: "github:owner/hello-app".into(),
             default_branch: "main".into(),
             default_branch_alias: true,
+            secrets: Default::default(),
         };
         assert_eq!(
             build_urls(

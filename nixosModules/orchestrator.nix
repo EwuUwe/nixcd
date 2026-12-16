@@ -42,6 +42,7 @@ let
       repository = proj.repository;
       default_branch = proj.defaultBranch;
       default_branch_alias = proj.defaultBranchAlias;
+      secrets = proj.secrets;
     }) cfg.projects;
   };
 in
@@ -119,6 +120,12 @@ in
               type = lib.types.bool;
               default = true;
               description = "Whether the default branch is also served at <project>.<domain>.";
+            };
+
+            secrets = lib.mkOption {
+              type = lib.types.attrsOf lib.types.path;
+              default = { };
+              description = "Host secret files passed into the project's containers via systemd-nspawn --load-credential (available at /run/host/credentials/<name>).";
             };
           };
         }

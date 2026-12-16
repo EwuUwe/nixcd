@@ -99,6 +99,7 @@ impl DeployService {
                 project: project.to_owned(),
                 branch: identity.branch.clone(),
                 dns_label: dns_label.clone(),
+                secrets: project_cfg.secrets.clone(),
             })
             .await?;
 
@@ -232,6 +233,7 @@ mod tests {
             repository: "github:owner/hello-app".into(),
             default_branch: "main".into(),
             default_branch_alias: true,
+            secrets: Default::default(),
         };
         let id = VerifiedIdentity {
             forge: "github".into(),
@@ -274,6 +276,7 @@ mod tests {
             repository: "github:owner/hello-app".into(),
             default_branch: "main".into(),
             default_branch_alias: true,
+            secrets: Default::default(),
         };
 
         // Same container_id -> max_active must remain 1
@@ -343,6 +346,7 @@ mod tests {
             repository: "github:owner/my-long-project-name".into(),
             default_branch: "main".into(),
             default_branch_alias: true,
+            secrets: Default::default(),
         };
 
         // 107 bytes succeeds: 22 + 1 + 11 + 1 + 62 + 10 = 107

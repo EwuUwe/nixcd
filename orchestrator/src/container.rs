@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::io::ErrorKind;
 use std::net::Ipv4Addr;
 use std::os::unix::fs::PermissionsExt;
@@ -23,6 +23,7 @@ pub struct ContainerDeploySpec {
     pub project: String,
     pub branch: String,
     pub dns_label: String,
+    pub secrets: BTreeMap<String, PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -450,15 +451,24 @@ impl ContainerBackend for SystemdNspawnBackend {
                 })?;
 
             let quoted_branch = quote_conf_value(&spec.branch);
+            let mut nspawn_flags = format!(
+                "--private-users-ownership=auto --bind={}:/run/nixcd-sockets:rootidmap",
+                branch_sockets_dir.display()
+            );
+            for (name, host_path) in &spec.secrets {
+                nspawn_flags.push_str(&format!(
+                    " --load-credential={name}:{}",
+                    host_path.display()
+                ));
+            }
             let conf_content = format!(
                 "PRIVATE_NETWORK=1\n\
                  HOST_ADDRESS={host_ip}\n\
                  LOCAL_ADDRESS={local_ip}\n\
                  PRIVATE_USERS=pick\n\
-                 EXTRA_NSPAWN_FLAGS=\"--private-users-ownership=auto --bind={}:/run/nixcd-sockets:rootidmap\"\n\
+                 EXTRA_NSPAWN_FLAGS=\"{nspawn_flags}\"\n\
                  NIXCD_PROJECT={}\n\
                  NIXCD_BRANCH={quoted_branch}\n",
-                branch_sockets_dir.display(),
                 spec.project,
             );
 
@@ -628,6 +638,7 @@ exit 1
             project: "hello-app".into(),
             branch: "feat/demo".into(),
             dns_label: "feat-demo".into(),
+            secrets: Default::default(),
         };
 
         // 1. Created
@@ -721,6 +732,7 @@ exit 1
                     project: "proj".into(),
                     branch: format!("b{i}"),
                     dns_label: format!("b{i}"),
+                    secrets: Default::default(),
                 })
                 .await
             }));
@@ -747,6 +759,7 @@ exit 1
                 project: "proj".into(),
                 branch: "overflow".into(),
                 dns_label: "overflow".into(),
+                secrets: Default::default(),
             })
             .await
             .unwrap_err();
@@ -769,6 +782,7 @@ exit 1
                 project: "proj".into(),
                 branch: "main".into(),
                 dns_label: "main".into(),
+                secrets: Default::default(),
             })
             .await
             .unwrap_err();
@@ -831,6 +845,7 @@ exit 1
                 project: "hello-app".into(),
                 branch: (*raw_branch).to_owned(),
                 dns_label: label,
+                secrets: Default::default(),
             };
 
             // 1. Initial deploy creates .conf with quoted/escaped NIXCD_BRANCH
@@ -918,6 +933,7 @@ exit 1
                 project: "hello-app".into(),
                 branch: "main".into(),
                 dns_label: "main".into(),
+                secrets: Default::default(),
             })
             .await
             .unwrap();
@@ -951,6 +967,7 @@ exit 1
                 project: "proj".into(),
                 branch: "b1".into(),
                 dns_label: "b1".into(),
+                secrets: Default::default(),
             })
             .await
             .unwrap();
@@ -965,6 +982,7 @@ exit 1
                 project: "proj".into(),
                 branch: "b2".into(),
                 dns_label: "b2".into(),
+                secrets: Default::default(),
             })
             .await
             .unwrap();
@@ -979,6 +997,7 @@ exit 1
                 project: "proj".into(),
                 branch: "b3".into(),
                 dns_label: "b3".into(),
+                secrets: Default::default(),
             })
             .await
             .unwrap_err();
@@ -1005,6 +1024,7 @@ exit 1
                 project: "my-long-project-name".into(),
                 branch: "a".repeat(63),
                 dns_label: "a".repeat(63),
+                secrets: Default::default(),
             })
             .await
             .unwrap_err();

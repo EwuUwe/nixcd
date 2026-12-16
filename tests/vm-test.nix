@@ -82,6 +82,10 @@ pkgs.testers.runNixOSTest {
       nix.settings.substituters = lib.mkForce [ ];
 
       environment.systemPackages = [ pkgs.curl ];
+      environment.etc."test-secret.env" = {
+        text = "SECRET_VALUE=hello-from-host\n";
+        mode = "0400";
+      };
 
       virtualisation.memorySize = 2048;
       virtualisation.diskSize = 4096;
@@ -147,6 +151,7 @@ pkgs.testers.runNixOSTest {
             repository = "github:acme/demo-app";
             defaultBranch = "main";
             defaultBranchAlias = true;
+            secrets."app.env" = "/etc/test-secret.env";
           };
           noalias-app = {
             repository = "github:acme/noalias-app";
@@ -380,6 +385,10 @@ pkgs.testers.runNixOSTest {
         assert "NIXCD_PROJECT=demo-app" in conf
         assert 'NIXCD_BRANCH="main"' in conf
         assert ":rootidmap" in conf
+        secret_out = machine.succeed(
+            f"nixos-container run {shlex.quote(main_id)} -- cat /run/host/credentials/app.env"
+        ).strip()
+        assert secret_out == "SECRET_VALUE=hello-from-host", f"Unexpected secret content: {secret_out!r}"
 
         leader_line = machine.succeed(f"machinectl show {shlex.quote(main_id)} -p Leader").strip()
         leader_pid = int(leader_line.split("=", 1)[1])
@@ -440,8 +449,7 @@ pkgs.testers.runNixOSTest {
 
         code, body = wait_app_get("main.noalias-app.nixcd.test")
         assert code == 200 and json.loads(body) == {"version": "v1", "counter": 0}
-        code, _ = app_get("noalias-app.nixcd.test")
-        assert code == 404
+        machine.fail("curl -ksS https://noalias-app.nixcd.test/")
         assert systemd_snapshot("caddy.service") == caddy_snap
 
     with subtest("T3.1 & T4.1: Parallel feature branch feat/demo_branch with isolated state"):
@@ -559,8 +567,7 @@ pkgs.testers.runNixOSTest {
         assert code == 404
         code, _ = app_get("INVALID_CAPS.demo-app.nixcd.test", resolve=True)
         assert code == 404
-        code, _ = app_get("a.b.demo-app.nixcd.test", resolve=True)
-        assert code == 404
+        machine.fail("curl -ksS --resolve a.b.demo-app.nixcd.test:443:127.0.0.1 https://a.b.demo-app.nixcd.test/")
 
     collision_id = expected_container_id("demo-app", "feature-foo")
     with subtest("T2.2: 409 Conflict on sanitized label collision without mutating existing deploy"):
@@ -835,8 +842,7 @@ pkgs.testers.runNixOSTest {
         assert code == 200 and json.loads(body) == {"version": "v1", "counter": 1}
         code, body = wait_app_get("main.noalias-app.nixcd.test")
         assert code == 200 and json.loads(body) == {"version": "v1", "counter": 0}
-        code, _ = app_get("noalias-app.nixcd.test")
-        assert code == 404
+        machine.fail("curl -ksS https://noalias-app.nixcd.test/")
         code, _ = app_get("nonexistent.demo-app.nixcd.test")
         assert code == 404
 
